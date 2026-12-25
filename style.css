@@ -31,3 +31,17 @@ button,select{background:var(--wood);color:#f3e5c9;border:1px solid #a48350;box-
 .analysis,.history,dialog{background:var(--wood);border:3px double #a48350;color:#f3e5c9}
 .analysis p{color:#e2c9a5}
 .settings[open]{background:#40291b;padding:5px;border:1px solid #b79459}
+
+/* Reference-inspired ornamental frame */
+header{position:relative;justify-content:center;min-height:88px;padding:24px 12px 18px;border:5px double #b79459}
+header h1{text-align:center;text-transform:uppercase;font-size:clamp(19px,5.4vw,30px);letter-spacing:1.6px}
+header h1::after{content:"— CLASSIC —";display:block;font-size:12px;letter-spacing:4px;margin-top:4px}
+header::before,header::after{content:"❧";position:absolute;color:#c9a66c;font-size:26px;top:0;line-height:1}
+header::before{left:5px}header::after{right:5px;transform:scaleX(-1)}
+.settings{position:absolute;right:9px;bottom:5px}.settings[open]{bottom:auto;top:100%;right:0;min-width:160px}
+.arena{position:relative;border:6px double #b79459;padding:12px;background:var(--wood)}
+.arena::before,.arena::after{content:"";position:absolute;width:18px;height:18px;pointer-events:none;background:linear-gradient(135deg,#e1c38a,#8e683b);border:1px solid #e1c38a;clip-path:polygon(0 0,100% 0,100% 25%,45% 45%,25% 100%,0 100%)}
+.arena::before{top:0;left:0}.arena::after{bottom:0;right:0;transform:rotate(180deg)}
+.player{min-height:62px;border:5px double #ae8b53;box-shadow:inset 0 0 0 2px #302016,0 4px 8px #0008}
+.actions button{border:4px double #b79459;border-radius:4px;box-shadow:inset 0 0 9px #0008,0 3px 4px #0008}
+#board button{font-size:11cqw}
