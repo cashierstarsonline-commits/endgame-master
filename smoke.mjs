@@ -8,11 +8,11 @@ const page=await ctx.newPage();page.on('dialog',d=>d.accept());page.on('pageerro
 await page.route('https://tablebase.lichess.ovh/**',r=>r.abort());
 await page.goto('http://localhost:4173/');
 const stateNow=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('active')));
-assert.equal(await page.locator('#goal').inputValue(),'win');
+assert.equal(await page.locator('#goal').inputValue(),'mixed');
 await page.locator('#type').selectOption('0');
 await page.locator('#new').tap();
 await page.waitForFunction(()=>!document.querySelector('#new').disabled,null,{timeout:180000});
-assert.ok((await stateNow()).start);
+assert.ok((await stateNow()).start);assert.ok(['win','draw'].includes((await stateNow()).goal));
 assert.equal(await page.locator('#board button').count(),64);
 for(const width of [320,360,384,412,540,832]){
 await page.setViewportSize({width,height:800});
@@ -38,7 +38,7 @@ await page.evaluate(()=>navigator.serviceWorker.ready);await page.reload();await
 await page.reload();await page.waitForSelector('#board button');await ctx.setOffline(true);await page.reload();await page.waitForSelector('#board button');assert.equal(await page.locator('#board button').count(),64);
 await page.locator('#new').tap();
 await page.waitForFunction(()=>!document.querySelector('#new').disabled,null,{timeout:180000});
-assert.ok((await stateNow()).start);
+assert.ok((await stateNow()).start);assert.ok(['win','draw'].includes((await stateNow()).goal));
 let offlineGame=new Chess((await state()).start),om=offlineGame.moves({verbose:true}).find(m=>!m.promotion);
 await page.locator('[data-square="'+om.from+'"]').tap();
 await page.locator('[data-square="'+om.to+'"]').tap();
@@ -49,7 +49,7 @@ for(const level of [0,1,2]){
 await page.locator('#level').selectOption({index:level});
 await page.locator('#new').tap();
 await page.waitForFunction(()=>!document.querySelector('#new').disabled,null,{timeout:180000});
-assert.ok((await stateNow()).start);
+assert.ok((await stateNow()).start);assert.ok(['win','draw'].includes((await stateNow()).goal));
 let gg=new Chess((await state()).start),mm=gg.moves({verbose:true}).find(m=>!m.promotion);
 await page.locator('[data-square="'+mm.from+'"]').tap();
 await page.locator('[data-square="'+mm.to+'"]').tap();
@@ -65,13 +65,13 @@ const cdp=await ctx.newCDPSession(page);const errors=await cdp.send('Page.getIns
 console.log('PASS manifest, icons, service worker and Chromium installability');
 await page.locator('#new').tap();
 await page.waitForFunction(()=>!document.querySelector('#new').disabled,null,{timeout:180000});
-assert.ok((await stateNow()).start);
+assert.ok((await stateNow()).start);assert.ok(['win','draw'].includes((await stateNow()).goal));
 let dragGame=new Chess((await state()).start),dm=dragGame.moves({verbose:true}).find(m=>!m.promotion);
 let from=await page.locator('[data-square="'+dm.from+'"]').boundingBox(),to=await page.locator('[data-square="'+dm.to+'"]').boundingBox();
 await page.mouse.move(from.x+from.width/2,from.y+from.height/2);await page.mouse.down();await page.mouse.move(to.x+to.width/2,to.y+to.height/2,{steps:8});await page.mouse.up();
 await page.waitForFunction(()=>document.querySelector('#moves').textContent.trim().split(/\s+/).length>=2,null,{timeout:60000});
 console.log('PASS drag move');
-for(const goal of ['draw','loss']){await page.locator('#goal').selectOption(goal);await page.locator('#new').tap();await page.waitForFunction(()=>!document.querySelector('#new').disabled,null,{timeout:180000});assert.equal((await state()).goal,goal);}
+for(const goal of ['win','draw']){await page.locator('#goal').selectOption(goal);await page.locator('#new').tap();await page.waitForFunction(()=>!document.querySelector('#new').disabled,null,{timeout:180000});assert.equal((await state()).goal,goal);}
 console.log('PASS training goal selection');
 
 console.log('PASS mobile tap, engine reply, undo, hint, offline reload');
