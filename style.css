@@ -45,3 +45,5 @@ header::before{left:5px}header::after{right:5px;transform:scaleX(-1)}
 .player{min-height:62px;border:5px double #ae8b53;box-shadow:inset 0 0 0 2px #302016,0 4px 8px #0008}
 .actions button{border:4px double #b79459;border-radius:4px;box-shadow:inset 0 0 9px #0008,0 3px 4px #0008}
 #board button{font-size:11cqw}
+
+#board button{font-size:9.4cqw;line-height:1}[hidden]{display:none!important}
