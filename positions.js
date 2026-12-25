@@ -12,7 +12,8 @@ export function generate(t,used={},onUse=()=>{},balance=[-1,0,1][rand(3)],compac
   const fill=core=>{let n=2+rand(compact?2:6);while(core.length<n){let x=extra[rand(extra.length)];if(x==='q'&&core.includes('q'))x='p';if(x!=='p'&&core.split(x).length>2)x='p';core+=x}return core};
   w=fill(w);b=fill(b);
   const score=s=>[...s].reduce((a,x)=>a+values[x],0);
-  if(Math.sign(score(w)-score(b))!==balance)continue;
+  const delta=score(w)-score(b);const figures=s=>[...s].filter(x=>x!=='p').length;
+  if(Math.sign(delta)!==balance||delta>2||delta< -2||figures(w)>figures(b)||figures(b)-figures(w)>1)continue;
   const g=new Chess();g.clear();
   for(const [color,men] of [['w','k'+w],['b','k'+b]])for(const x of men){
    const parity=s=>(s.charCodeAt(0)+Number(s[1]))%2;const bishops=g.board().flat().filter(p=>p?.color===color&&p.type==='b');const opts=squares.filter(s=>!g.get(s)&&(x!=='p'||!/[18]/.test(s))&&(x!=='b'||!bishops.some(p=>parity(p.square)===parity(s))));
