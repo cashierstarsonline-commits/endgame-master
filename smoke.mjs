@@ -76,7 +76,7 @@ let from=await page.locator('[data-square="'+dm.from+'"]').boundingBox(),to=awai
 await page.mouse.move(from.x+from.width/2,from.y+from.height/2);await page.mouse.down();await page.mouse.move(to.x+to.width/2,to.y+to.height/2,{steps:8});await page.mouse.up();
 await page.waitForFunction(()=>document.querySelector('#moves').textContent.trim().split(/\s+/).length>=2,null,{timeout:150000});
 console.log('PASS drag move');
-for(const goal of ['win','draw']){await page.locator('#goal').selectOption(goal);await page.locator('#new').tap();await page.waitForFunction(()=>!document.querySelector('#new').disabled,null,{timeout:180000});assert.equal((await state()).goal,goal);}
+for(const goal of ['win','draw']){await page.locator('#goal').selectOption(goal);await page.locator('#new').tap();await page.waitForFunction(()=>!document.querySelector('#new').disabled,null,{timeout:180000});assert.equal((await state()).goal,goal);if(goal==='draw'){const game=new Chess((await state()).start),v={p:1,n:3,b:3,r:5,q:9,k:0};assert.equal(game.board().flat().filter(Boolean).reduce((sum,p)=>sum+(p.color==='w'?1:-1)*v[p.type],0),0);console.log('PASS equal material in draw training');}}
 console.log('PASS training goal selection');
 const cases=[
  {name:'undefended queen capture',fen:'7k/8/8/8/3r4/8/3Q4/K7 b - - 0 1',expected:['d4d2']},
