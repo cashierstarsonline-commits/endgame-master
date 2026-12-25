@@ -41,8 +41,8 @@ async function classify(candidate){
 $('new').onclick=async()=>{if(screening)return;if(g&&!ended&&!review&&!confirm('Porzucić bieżącą partię?'))return;
  stop();screening=true;for(const id of ['new','undo','hint','retry','resign','draw','type','level','goal'])$(id).disabled=true;
  const target=goalSelect.value, nextLevel=$('level').selectedIndex;let nextType=Number($('type').value);if(nextType<0){let r=Math.random()*100;nextType=weights.findIndex(w=>(r-=w)<0)}
- $('status').textContent='Wyszukiwanie pozycji…';const tried={...used};
- try{let found=null;for(let i=0;i<24;i++){const candidate=generate(nextType,tried);const result=await classify(candidate);if(result.goal===target||(target==='mixed'&&['win','draw'].includes(result.goal))){found={candidate,result};break}}
+ $('status').textContent='Wyszukiwanie pozycji…';const tried={...used}, balance=[-1,0,1][Math.floor(Math.random()*3)];
+ try{let found=null;for(let i=0;i<24;i++){const candidate=generate(nextType,tried,()=>{},balance);const result=await classify(candidate);if(result.goal===target||(target==='mixed'&&['win','draw'].includes(result.goal))){found={candidate,result};break}}
  if(!found)throw new Error('Nie znaleziono odpowiedniej pozycji. Spróbuj ponownie.');
  g=found.candidate;type=nextType;level=nextLevel;goal=found.result.goal;review=false;ended=false;selected=null;start=g.fen();used[start.split(' ').slice(0,4).join(' ')]=1;save('used',used);$('lesson').textContent=names[type]+' · '+(found.result.exact?'Syzygy':'Szacunkowa ocena Stockfish');render();
  }catch(e){$('status').textContent=e.message}finally{screening=false;for(const id of ['new','undo','hint','retry','resign','draw','type','level','goal'])$(id).disabled=false;if(g&&!ended&&!review&&g.turn()==='b')analyze()}
