@@ -120,5 +120,14 @@ for(const level of [0,1,2]){
  assert.equal((await page.evaluate(()=>window.engineTrace)).filter(x=>x.startsWith('go depth ')).length,0);
  console.log('PASS live Syzygy level '+level+' '+data.moves[0].uci);
 }
+await page.route('https://tablebase.lichess.ovh/**',r=>r.fulfill({json:{category:'loss',moves:[{uci:'d4a4',category:'win'}]}}));
+const defenseFen='7k/8/8/8/3r4/8/3Q4/K7 b - - 0 1',defenseGame=new Chess(defenseFen);
+await page.evaluate(({fen,pgn})=>localStorage.setItem('active',JSON.stringify({start:fen,pgn,type:0,level:0,goal:'win'})),{fen:defenseFen,pgn:defenseGame.pgn()});
+await page.reload();
+await page.waitForFunction(()=>document.querySelector('#moves').textContent.trim().length>0,null,{timeout:150000});
+const defense=defenseGame.move((await page.locator('#moves').textContent()).trim().split(/\s+/)[0]);
+assert.equal(defense.from+defense.to,'d4d2');
+assert.ok((await page.evaluate(()=>window.engineTrace)).includes('go depth 10'));
+console.log('PASS practical defense overrides losing tablebase ordering');
 console.log('PASS mobile tap, engine reply, undo, hint, offline reload');
 }finally{await browser.close()}
