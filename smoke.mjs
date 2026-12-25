@@ -44,5 +44,18 @@ await page.waitForFunction(()=>document.querySelector('#moves').textContent.trim
 gg.loadPgn((await state()).pgn);assert.equal(gg.history().length,2);
 }
 console.log('PASS all difficulty levels');
+const manifest=await page.evaluate(async()=>{const link=document.querySelector('link[rel=manifest]');const r=await fetch(link.href);return {ok:r.ok,data:await r.json(),url:link.href}});
+assert.ok(manifest.ok);assert.equal(manifest.data.display,'standalone');assert.equal(manifest.data.orientation,'portrait');assert.ok(manifest.data.name);
+for(const icon of manifest.data.icons){const r=await ctx.request.get(new URL(icon.src,manifest.url).href);assert.ok(r.ok());}
+assert.ok(await page.evaluate(()=>!!navigator.serviceWorker.controller));
+const cdp=await ctx.newCDPSession(page);const errors=await cdp.send('Page.getInstallabilityErrors');console.log('Chromium installability diagnostics:',JSON.stringify(errors));assert.equal(errors.installabilityErrors.length,0);
+console.log('PASS manifest, icons, service worker and Chromium installability');
+await page.locator('#new').tap();
+let dragGame=new Chess((await state()).start),dm=dragGame.moves({verbose:true}).find(m=>!m.promotion);
+let from=await page.locator('[data-square="'+dm.from+'"]').boundingBox(),to=await page.locator('[data-square="'+dm.to+'"]').boundingBox();
+await page.mouse.move(from.x+from.width/2,from.y+from.height/2);await page.mouse.down();await page.mouse.move(to.x+to.width/2,to.y+to.height/2,{steps:8});await page.mouse.up();
+await page.waitForFunction(()=>document.querySelector('#moves').textContent.trim().split(/\s+/).length>=2,null,{timeout:60000});
+console.log('PASS drag move');
+
 console.log('PASS mobile tap, engine reply, undo, hint, offline reload');
 }finally{await browser.close()}
