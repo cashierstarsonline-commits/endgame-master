@@ -17,6 +17,10 @@ for(const [i,t] of geometry.tiles.entries()){const s=geometry.w/8;assert.ok(Math
 }
 await page.setViewportSize({width:393,height:851});
 console.log('PASS square board geometry at six viewport widths');
+assert.ok(await page.locator('#eval').isHidden());assert.ok(await page.locator('#lesson').isHidden());
+await page.locator('.settings summary').tap();await page.locator('#showEval').check();assert.ok(await page.locator('#eval').isVisible());await page.locator('#showEval').uncheck();assert.ok(await page.locator('#eval').isHidden());await page.locator('.settings summary').tap();
+assert.ok(await page.locator('#board button').first().evaluate(b=>parseFloat(getComputedStyle(b).fontSize)<b.clientWidth*.85));
+console.log('PASS opt-in engine visibility and piece size');
 const state=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('active')));
 let a=await state(),g=new Chess(a.start),m=g.moves({verbose:true}).find(m=>!m.promotion);
 await page.locator('[data-square="'+m.from+'"]').tap();
