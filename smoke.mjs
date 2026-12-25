@@ -105,5 +105,20 @@ for(const c of cases){
 }
 
 
+await page.unroute('https://tablebase.lichess.ovh/**');
+for(const level of [0,1,2]){
+ const fen='8/8/8/8/8/5k2/5q2/7K b - - 0 1',game=new Chess(fen);
+ const response=page.waitForResponse(r=>r.url().startsWith('https://tablebase.lichess.ovh/standard?')&&r.ok(),{timeout:20000});
+ await page.evaluate(({fen,pgn,level})=>localStorage.setItem('active',JSON.stringify({start:fen,pgn,type:4,level,goal:'draw'})),{fen,pgn:game.pgn(),level});
+ await page.reload();
+ const data=await (await response).json();
+ assert.equal(data.category,'win');assert.ok(data.moves[0].uci);
+ await page.waitForFunction(()=>document.querySelector('#moves').textContent.trim().length>0,null,{timeout:20000});
+ const san=(await page.locator('#moves').textContent()).trim().split(/\s+/)[0],m=game.move(san);
+ assert.equal(m.from+m.to+(m.promotion||''),data.moves[0].uci);
+ assert.ok(game.isCheckmate());
+ assert.equal((await page.evaluate(()=>window.engineTrace)).filter(x=>x.startsWith('go depth ')).length,0);
+ console.log('PASS live Syzygy level '+level+' '+data.moves[0].uci);
+}
 console.log('PASS mobile tap, engine reply, undo, hint, offline reload');
 }finally{await browser.close()}
