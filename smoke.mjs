@@ -27,5 +27,22 @@ await page.locator('#undo').tap();assert.equal(await page.locator('#moves').text
 await page.locator('#hint').tap();await page.waitForFunction(()=>document.querySelector('#lesson').textContent.startsWith('Najlepszy ruch:'),null,{timeout:60000});
 await page.evaluate(()=>navigator.serviceWorker.ready);await page.reload();await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
 await page.reload();await page.waitForSelector('#board button');await ctx.setOffline(true);await page.reload();await page.waitForSelector('#board button');assert.equal(await page.locator('#board button').count(),64);
+await page.locator('#new').tap();
+let offlineGame=new Chess((await state()).start),om=offlineGame.moves({verbose:true}).find(m=>!m.promotion);
+await page.locator('[data-square="'+om.from+'"]').tap();
+await page.locator('[data-square="'+om.to+'"]').tap();
+await page.waitForFunction(()=>document.querySelector('#moves').textContent.trim().split(/\s+/).length>=2,null,{timeout:60000});
+console.log('PASS offline engine reply');
+await ctx.setOffline(false);
+for(const level of [0,1,2]){
+await page.locator('#level').selectOption({index:level});
+await page.locator('#new').tap();
+let gg=new Chess((await state()).start),mm=gg.moves({verbose:true}).find(m=>!m.promotion);
+await page.locator('[data-square="'+mm.from+'"]').tap();
+await page.locator('[data-square="'+mm.to+'"]').tap();
+await page.waitForFunction(()=>document.querySelector('#moves').textContent.trim().split(/\s+/).length>=2,null,{timeout:60000});
+gg.loadPgn((await state()).pgn);assert.equal(gg.history().length,2);
+}
+console.log('PASS all difficulty levels');
 console.log('PASS mobile tap, engine reply, undo, hint, offline reload');
 }finally{await browser.close()}
