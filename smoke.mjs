@@ -48,9 +48,10 @@ console.log('PASS offline engine reply');
 await ctx.setOffline(false);
 for(const level of [0,1,2]){
 await page.locator('#level').selectOption({index:level});
-await page.locator('#new').tap();
+const previous=(await state()).start;const started=Date.now();await page.locator('#new').tap();
 await page.waitForFunction(()=>!document.querySelector('#new').disabled,null,{timeout:180000});
 assert.ok((await stateNow()).start);assert.ok((await stateNow()).goal==='draw');
+assert.notEqual((await state()).start,previous,'New position must actually change');assert.equal((await state()).level,level);assert.ok(Date.now()-started<18000,'Generation deadline');await page.evaluate(()=>window.engineTrace=[]);
 let gg=new Chess((await state()).start),mm=gg.moves({verbose:true}).find(m=>!m.promotion);
 await page.locator('[data-square="'+mm.from+'"]').tap();
 await page.locator('[data-square="'+mm.to+'"]').tap();
@@ -82,7 +83,7 @@ const cases=[
  {name:'undefended queen capture',fen:'7k/8/8/8/3r4/8/3Q4/K7 b - - 0 1',expected:['d4d2']},
  {name:'mate in one',fen:'7k/8/8/8/8/5k2/6q1/7K b - - 0 1',mate:true},
  {name:'escape threatened rook',fen:'7k/8/8/8/3r4/2P5/8/K7 b - - 0 1',escape:'d4'},
- {name:'pawn promotion',fen:'7k/8/8/8/8/8/4p3/K7 b - - 0 1',promotion:true}
+ {name:'pawn promotion',fen:'8/8/8/8/8/5k2/6p1/7K b - - 0 1',promotion:true}
 ];
 // Exercise the actual engine through the restored active game.
 for(const c of cases){
