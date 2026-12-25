@@ -4,6 +4,7 @@ import {Chess} from 'chess.js';
 const browser=await chromium.launch({headless:true});
 try{
 const ctx=await browser.newContext({...devices['Pixel 7']});
+await ctx.addInitScript(()=>{window.engineTrace=[];const Original=window.Worker;window.Worker=class extends Original{postMessage(message,...args){window.engineTrace.push(String(message));return super.postMessage(message,...args)}}});
 const page=await ctx.newPage();page.on('dialog',d=>d.accept());page.on('pageerror',e=>console.error(e));
 await page.route('https://tablebase.lichess.ovh/**',r=>r.abort());
 await page.goto('http://localhost:4173/');
@@ -55,6 +56,10 @@ await page.locator('[data-square="'+mm.from+'"]').tap();
 await page.locator('[data-square="'+mm.to+'"]').tap();
 await page.waitForFunction(()=>document.querySelector('#moves').textContent.trim().split(/\s+/).length>=2,null,{timeout:150000});
 gg.loadPgn((await state()).pgn);assert.equal(gg.history().length,2);
+const trace=await page.evaluate(()=>window.engineTrace);
+assert.equal(trace.filter(x=>x.startsWith('go depth ')).at(-1),'go depth '+[10,15,20][level]);
+assert.equal(trace.filter(x=>x.startsWith('setoption name Skill Level')).at(-1),'setoption name Skill Level value 20');
+console.log('PASS actual UCI depth '+[10,15,20][level]+' skill 20');
 }
 console.log('PASS all difficulty levels');
 const manifest=await page.evaluate(async()=>{const link=document.querySelector('link[rel=manifest]');const r=await fetch(link.href);return {ok:r.ok,data:await r.json(),url:link.href}});
