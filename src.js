@@ -10,7 +10,31 @@ function render(){if(!g)return;$('board').replaceChildren();for(const [i,s] of s
 function stop(){epoch++;worker?.terminate();worker=null;busy=false}
 function finish(result){stop();ended=true;history.push({date:new Date().toISOString(),type,level,result,start,pgn:g.pgn(),moves:g.history().length});save('history',history);persist();render();$('status').textContent=result;stats()}
 function terminal(){if(g.isCheckmate()){finish(g.turn()==='b'?'Wygrana':'Przegrana');return true}if(g.isDraw()){finish('Remis');return true}return false}
-function sound(){if(!$('sound').checked)return;try{let a=new AudioContext(),o=a.createOscillator(),v=a.createGain();o.connect(v);v.connect(a.destination);o.frequency.value=g.isCheck()?660:440;v.gain.value=.04;o.start();o.stop(a.currentTime+.08);o.onended=()=>a.close()}catch{}}
+function sound(){
+  if(!$('sound').checked)return;
+  try{
+    const Audio=window.AudioContext||window.webkitAudioContext;
+    const a=new Audio(), rate=a.sampleRate, duration=.115;
+    const buffer=a.createBuffer(1,Math.ceil(rate*duration),rate), data=buffer.getChannelData(0);
+    const variation=.94+Math.random()*.12;
+    let low=0;
+    for(let i=0;i<data.length;i++){
+      const t=i/rate, noise=Math.random()*2-1;
+      low+=.32*(noise-low);
+      const attack=Math.min(1,t/.0007);
+      const knock=(.65*low+.18*(noise-low))*Math.exp(-t*190);
+      const wood=(.32*Math.sin(2*Math.PI*310*variation*t)*Math.exp(-t*65)
+        +.21*Math.sin(2*Math.PI*790*variation*t)*Math.exp(-t*105)
+        +.12*Math.sin(2*Math.PI*1470*variation*t)*Math.exp(-t*170));
+      data[i]=.48*attack*(knock+wood)*Math.max(0,1-t/duration);
+    }
+    const source=a.createBufferSource();
+    source.buffer=buffer;source.connect(a.destination);
+    source.onended=()=>a.close().catch(()=>{});
+    source.start();
+    if(a.state==='suspended')a.resume().catch(()=>a.close().catch(()=>{}));
+  }catch{}
+}
 async function analyze(hint=false){stop();let token=epoch;busy=true;render();let fen=g.fen();try{if(level===2&&!hint&&g.board().flat().filter(Boolean).length<=7){try{let r=await fetch('https://tablebase.lichess.ovh/standard?fen='+encodeURIComponent(fen),{signal:AbortSignal.timeout(4000)});let j=await r.json();if(token!==epoch)return;if(j.moves?.[0]?.uci){applyEngine(j.moves[0].uci);return}}catch{}}let cfg=await fetch('./engine/config.json').then(r=>r.json());if(token!==epoch)return;worker=new Worker('./engine/'+cfg.worker);let timer=setTimeout(()=>{if(token===epoch){stop();render();$('status').textContent='Silnik nie odpowiedział. Ponów analizę.'}},45000);worker.onerror=()=>{clearTimeout(timer);if(token===epoch){stop();render();$('status').textContent='Błąd silnika. Ponów analizę.'}};worker.onmessage=e=>{if(token!==epoch)return;for(let line of String(e.data).split('\n')){if(line==='uciok'){worker.postMessage('setoption name Skill Level value '+(hint?20:[4,12,20][level]));worker.postMessage('isready')}if(line==='readyok'){worker.postMessage('position fen '+fen);worker.postMessage('go depth '+(hint?16:[4,9,16][level]))}let m=line.match(/score cp (-?\d+)/);if(m)$('eval').value=50+45*Math.tanh(Number(m[1])*(g.turn()==='w'?1:-1)/400);if(line.startsWith('bestmove ')){clearTimeout(timer);let move=line.split(' ')[1];if(hint){stop();selected=move.slice(0,2);render();$('lesson').textContent='Najlepszy ruch: '+move;if(!$('showEval').checked)$('status').textContent='Podpowiedź: '+move}else applyEngine(move)}}};worker.postMessage('uci')}catch{if(token===epoch){stop();render();$('status').textContent='Nie można uruchomić silnika'}}}
 function applyEngine(m){stop();try{g.move({from:m.slice(0,2),to:m.slice(2,4),promotion:m[4]});sound();render();terminal()}catch{$('status').textContent='Nieprawidłowa odpowiedź silnika'}}
 function play(from,to,promotion){try{let m=g.move({from,to,promotion});selected=null;sound();$('lesson').textContent=m.piece==='p'?'Sprawdź możliwość promocji i pola kluczowe.':m.piece==='r'?'Zwróć uwagę na aktywność wieży.':'Sprawdź aktywność króla i bezpieczeństwo figur.';render();if(!terminal())analyze()}catch{selected=null;render()}}
