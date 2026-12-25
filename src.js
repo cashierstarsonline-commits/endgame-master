@@ -6,7 +6,7 @@ const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{retur
 let used=read('used',{}),history=read('history',[]),g=null,start='',type=0,level=0,selected=null,worker=null,epoch=0,ended=false,busy=false,installEvent=null,review=false;
 $('type').add(new Option('Losowanie wg wag','-1'));names.forEach((n,i)=>$('type').add(new Option(n,i)));
 let screening=false, goal='win';
-const goalSelect=document.createElement('select');goalSelect.id='goal';goalSelect.setAttribute('aria-label','Cel treningu');for(const [v,n] of [['mixed','Wygrane i remisowe'],['win','Realizacja przewagi'],['draw','Obrona remisu']])goalSelect.add(new Option(n,v));goalSelect.value=['mixed','win','draw'].includes(read('goal','mixed'))?read('goal','mixed'):'mixed';goalSelect.onchange=()=>save('goal',goalSelect.value);document.querySelector('.filters').after(goalSelect);goalSelect.style.width='100%';
+const goalSelect=document.createElement('select');goalSelect.id='goal';goalSelect.setAttribute('aria-label','Cel treningu');for(const [v,n] of [['draw','Równa pozycja']])goalSelect.add(new Option(n,v));goalSelect.value='draw';goalSelect.onchange=()=>save('goal',goalSelect.value);document.querySelector('.filters').after(goalSelect);goalSelect.style.width='100%';
 function persist(){if(g&&!review)save('active',ended?null:{start,pgn:g.pgn(),type,level,goal})}
 function render(){if(!g)return;$('board').replaceChildren();for(const [i,s] of squares.entries()){let p=g.get(s),b=document.createElement('button');b.dataset.square=s;b.dataset.file=s[0];b.dataset.rank=s[1];b.className=((Math.floor(i/8)+i%8)%2?'dark':'light')+(p?' '+p.color:'')+(selected===s?' marked':'');b.textContent=p?pieces[p.type]:'';b.setAttribute('aria-label',s);$('board').append(b)}$('moves').textContent=g.history().join(' ');if(!ended&&!review)$('status').textContent=busy?'Ruch przeciwnika…':g.turn()==='w'?'Twój ruch – białe':'Ruch przeciwnika';persist()}
 function stop(){epoch++;worker?.terminate();worker=null;busy=false}
@@ -34,13 +34,13 @@ async function classify(candidate,deadline=Date.now()+5000){
    if(line==='uciok'){w.postMessage('setoption name Skill Level value 20');w.postMessage('isready')}
    if(line==='readyok'){w.postMessage('position fen '+candidate.fen());w.postMessage('go depth 10 movetime 900')}
    const m=line.match(/score (cp|mate) (-?\d+)/);if(m&&!/lowerbound|upperbound/.test(line))score=m[1]==='mate'?Math.sign(Number(m[2]))*100000:Number(m[2]);
-   if(line.startsWith('bestmove '))done({goal:score===null?null:score>=150?'win':score<=-150?'loss':Math.abs(score)<=35?'draw':null,exact:false});
+   if(line.startsWith('bestmove '))done({goal:score===null?null:score>=150?'win':score<=-150?'loss':Math.abs(score)<=20?'draw':null,exact:false});
   }};w.postMessage('uci');
  });
 }
 $('new').onclick=async()=>{if(screening)return;if(g&&!ended&&!review&&!confirm('Porzucić bieżącą partię?'))return;
  stop();screening=true;for(const id of ['new','undo','hint','retry','resign','draw','type','level','goal'])$(id).disabled=true;
- const target=goalSelect.value, nextLevel=$('level').selectedIndex;let nextType=Number($('type').value);if(nextType<0){let r=Math.random()*100;nextType=weights.findIndex(w=>(r-=w)<0)}
+ const target='draw', nextLevel=$('level').selectedIndex;let nextType=Number($('type').value);if(nextType<0){let r=Math.random()*100;nextType=weights.findIndex(w=>(r-=w)<0)}
  $('status').textContent='Wyszukiwanie pozycji…';const tried={...used}, balance=[-1,0,1][Math.floor(Math.random()*3)];
  try{let found=null;const deadline=Date.now()+15000;for(let i=0;i<18&&Date.now()<deadline;i++){const requested=target==='draw'?0:i<4?balance:i<10?0:[-1,0,1][i%3];$('status').textContent='Wyszukiwanie pozycji… '+(i+1)+'/18';try{const candidate=generate(nextType,tried,()=>{},requested,i>=4);const result=await classify(candidate,deadline);if((result.goal===target||(target==='mixed'&&['win','draw'].includes(result.goal)))&&(result.goal!=='draw'||requested===0)){found={candidate,result};break}}catch{}}
  if(!found)throw new Error('Nie znaleziono odpowiedniej pozycji. Spróbuj ponownie.');
