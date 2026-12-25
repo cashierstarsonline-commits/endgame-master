@@ -20,21 +20,21 @@ function applyEngine(m){stop();try{g.move({from:m.slice(0,2),to:m.slice(2,4),pro
 function play(from,to,promotion){try{let m=g.move({from,to,promotion});selected=null;sound();$('lesson').textContent=m.piece==='p'?'Sprawdź możliwość promocji i pola kluczowe.':m.piece==='r'?'Zwróć uwagę na aktywność wieży.':'Sprawdź aktywność króla i bezpieczeństwo figur.';render();if(!terminal())analyze()}catch{selected=null;render()}}
 function choose(from,to){if(screening||!g||ended||review||busy||g.turn()!=='w')return;let legal=g.moves({square:from,verbose:true}).filter(m=>m.to===to);if(!legal.length){selected=g.get(to)?.color==='w'?to:null;render();return}if(legal.some(m=>m.promotion)){$('choices').replaceChildren();for(let p of ['q','r','b','n']){let b=document.createElement('button');b.textContent=pieces[p];b.onclick=()=>{$('promotion').close();play(from,to,p)};$('choices').append(b)}$('promotion').showModal()}else play(from,to)}
 let down=null;$('board').addEventListener('pointerdown',e=>{down=e.target.closest('button')?.dataset.square;e.preventDefault()});$('board').addEventListener('pointerup',e=>{let to=document.elementFromPoint(e.clientX,e.clientY)?.closest('button')?.dataset.square;if(screening||!to||!g||busy||ended||review)return;if(down&&down!==to)choose(down,to);else if(selected&&selected!==to)choose(selected,to);else{selected=g.get(to)?.color==='w'?to:null;render()}down=null});
-async function classify(candidate){
+async function classify(candidate,deadline=Date.now()+5000){
  if(candidate.board().flat().filter(Boolean).length<=7 && navigator.onLine){
-  try{const r=await fetch('https://tablebase.lichess.ovh/standard?fen='+encodeURIComponent(candidate.fen()),{signal:AbortSignal.timeout(1200)});if(r.ok){const j=await r.json();if(['win','draw','loss'].includes(j.category))return {goal:j.category,exact:true};if(['cursed-win','blessed-loss'].includes(j.category))return {goal:'draw',exact:true};}}catch{}
+  try{const r=await fetch('https://tablebase.lichess.ovh/standard?fen='+encodeURIComponent(candidate.fen()),{signal:AbortSignal.timeout(Math.max(1,Math.min(700,deadline-Date.now())))});if(r.ok){const j=await r.json();if(['win','draw','loss'].includes(j.category))return {goal:j.category,exact:true};if(['cursed-win','blessed-loss'].includes(j.category))return {goal:'draw',exact:true};}}catch{}
  }
- const cfg=await fetch('./engine/config.json').then(r=>r.json());
+ const cfg=await fetch('./engine/config.json',{signal:AbortSignal.timeout(Math.max(1,deadline-Date.now()))}).then(r=>r.json());
  return new Promise((resolve,reject)=>{
   const w=new Worker('./engine/'+cfg.worker);let score=null;
   const done=(value,error)=>{clearTimeout(timer);w.terminate();error?reject(error):resolve(value)};
-  const timer=setTimeout(()=>done(null,new Error('Przekroczono czas oceny')),15000);
+  const timer=setTimeout(()=>done(null,new Error('Przekroczono czas oceny')),Math.max(1,Math.min(3500,deadline-Date.now())));
   w.onerror=()=>done(null,new Error('Błąd oceny pozycji'));
   w.onmessage=e=>{for(const line of String(e.data).split('\n')){
    if(line==='uciok'){w.postMessage('setoption name Skill Level value 20');w.postMessage('isready')}
-   if(line==='readyok'){w.postMessage('position fen '+candidate.fen());w.postMessage('go depth 12')}
+   if(line==='readyok'){w.postMessage('position fen '+candidate.fen());w.postMessage('go depth 10 movetime 900')}
    const m=line.match(/score (cp|mate) (-?\d+)/);if(m&&!/lowerbound|upperbound/.test(line))score=m[1]==='mate'?Math.sign(Number(m[2]))*100000:Number(m[2]);
-   if(line.startsWith('bestmove '))done({goal:score===null?null:score>=150?'win':score<=-150?'loss':Math.abs(score)<=20?'draw':null,exact:false});
+   if(line.startsWith('bestmove '))done({goal:score===null?null:score>=150?'win':score<=-150?'loss':Math.abs(score)<=35?'draw':null,exact:false});
   }};w.postMessage('uci');
  });
 }
@@ -42,7 +42,7 @@ $('new').onclick=async()=>{if(screening)return;if(g&&!ended&&!review&&!confirm('
  stop();screening=true;for(const id of ['new','undo','hint','retry','resign','draw','type','level','goal'])$(id).disabled=true;
  const target=goalSelect.value, nextLevel=$('level').selectedIndex;let nextType=Number($('type').value);if(nextType<0){let r=Math.random()*100;nextType=weights.findIndex(w=>(r-=w)<0)}
  $('status').textContent='Wyszukiwanie pozycji…';const tried={...used}, balance=[-1,0,1][Math.floor(Math.random()*3)];
- try{let found=null;for(let i=0;i<24;i++){const candidate=generate(nextType,tried,()=>{},balance);const result=await classify(candidate);if(result.goal===target||(target==='mixed'&&['win','draw'].includes(result.goal))){found={candidate,result};break}}
+ try{let found=null;const deadline=Date.now()+18000;for(let i=0;i<18&&Date.now()<deadline;i++){const requested=i<4?balance:i<10?0:[-1,0,1][i%3];$('status').textContent='Wyszukiwanie pozycji… '+(i+1)+'/18';try{const candidate=generate(nextType,tried,()=>{},requested,i>=4);const result=await classify(candidate,deadline);if(result.goal===target||(target==='mixed'&&['win','draw'].includes(result.goal))){found={candidate,result};break}}catch{}}
  if(!found)throw new Error('Nie znaleziono odpowiedniej pozycji. Spróbuj ponownie.');
  g=found.candidate;type=nextType;level=nextLevel;goal=found.result.goal;review=false;ended=false;selected=null;start=g.fen();used[start.split(' ').slice(0,4).join(' ')]=1;save('used',used);$('lesson').textContent=names[type]+' · '+(found.result.exact?'Syzygy':'Szacunkowa ocena Stockfish');render();
  }catch(e){$('status').textContent=e.message}finally{screening=false;for(const id of ['new','undo','hint','retry','resign','draw','type','level','goal'])$(id).disabled=false;if(g&&!ended&&!review&&g.turn()==='b')analyze()}
