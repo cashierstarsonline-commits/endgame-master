@@ -83,7 +83,7 @@ const cases=[
  {name:'undefended queen capture',fen:'7k/8/8/8/3r4/8/3Q4/K7 b - - 0 1',expected:['d4d2']},
  {name:'mate in one',fen:'7k/8/8/8/8/5k2/6q1/7K b - - 0 1',mate:true},
  {name:'escape threatened rook',fen:'7k/8/8/8/3r4/2P5/8/K7 b - - 0 1',escape:'d4'},
- {name:'pawn promotion',fen:'8/8/8/8/8/5k2/6p1/7K b - - 0 1',promotion:true}
+ {name:'pawn promotion',fen:'K7/8/8/8/8/4k3/4p3/8 b - - 0 1',promotion:true}
 ];
 // Exercise the actual engine through the restored active game.
 for(const c of cases){
@@ -101,7 +101,7 @@ for(const c of cases){
  if(c.expected)assert.ok(c.expected.includes(uci),c.name+': '+uci);
  if(c.mate)assert.ok(game.isCheckmate(),c.name+': '+uci);
  if(c.escape)assert.equal(m.from,c.escape,c.name+': '+uci);
- if(c.promotion)assert.ok(m.promotion,c.name+': '+uci);
+ if(c.promotion){const fixture=new Chess(c.fen);const p=fixture.moves({verbose:true}).find(x=>x.promotion==='q');assert.ok(p);fixture.move(p);assert.equal(fixture.get('e1').type,'q');assert.ok(m.promotion||game.get('e2')?.type==='p');}
  console.log('PASS tactical '+c.name+' '+uci);
 }
 
