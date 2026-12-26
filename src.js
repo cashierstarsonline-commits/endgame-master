@@ -26,15 +26,16 @@ async function classify(candidate,deadline=Date.now()+5000){
  }
  const cfg=await fetch('./engine/config.json',{signal:AbortSignal.timeout(Math.max(1,deadline-Date.now()))}).then(r=>r.json());
  return new Promise((resolve,reject)=>{
-  const w=new Worker('./engine/'+cfg.worker);let score=null;
+  const w=new Worker('./engine/'+(cfg.screening||cfg.worker));let score=null,depth=0;
   const done=(value,error)=>{clearTimeout(timer);w.terminate();error?reject(error):resolve(value)};
-  const timer=setTimeout(()=>done(null,new Error('Przekroczono czas oceny')),Math.max(1,Math.min(3500,deadline-Date.now())));
+  const timer=setTimeout(()=>done(null,new Error('Przekroczono czas oceny')),Math.max(1,Math.min(2500,deadline-Date.now())));
   w.onerror=()=>done(null,new Error('Błąd oceny pozycji'));
   w.onmessage=e=>{for(const line of String(e.data).split('\n')){
    if(line==='uciok'){w.postMessage('setoption name Skill Level value 20');w.postMessage('isready')}
-   if(line==='readyok'){w.postMessage('position fen '+candidate.fen());w.postMessage('go depth 10 movetime 900')}
+   if(line==='readyok'){w.postMessage('position fen '+candidate.fen());w.postMessage('go depth 12 movetime 650')}
    const m=line.match(/score (cp|mate) (-?\d+)/);if(m&&!/lowerbound|upperbound/.test(line))score=m[1]==='mate'?Math.sign(Number(m[2]))*100000:Number(m[2]);
-   if(line.startsWith('bestmove '))done({goal:score===null?null:score>=150?'win':score<=-150?'loss':Math.abs(score)<=20?'draw':null,exact:false});
+   const d=line.match(/\bdepth (\d+)/);if(d&&m&&!/lowerbound|upperbound/.test(line))depth=Number(d[1]);
+   if(line.startsWith('bestmove '))done({goal:score===null||depth<8?null:score>=150?'win':score<=-150?'loss':Math.abs(score)<=20?'draw':null,exact:false});
   }};w.postMessage('uci');
  });
 }
@@ -42,7 +43,7 @@ $('new').onclick=async()=>{if(screening)return;if(g&&!ended&&!review&&!confirm('
  stop();screening=true;for(const id of ['new','undo','hint','retry','resign','draw','type','level','goal'])$(id).disabled=true;
  const target='draw', nextLevel=$('level').selectedIndex;let nextType=Number($('type').value);if(nextType<0){let r=Math.random()*100;nextType=weights.findIndex(w=>(r-=w)<0)}
  $('status').textContent='Wyszukiwanie pozycji…';const tried={...used}, balance=[-1,0,1][Math.floor(Math.random()*3)];
- try{let found=null;const deadline=Date.now()+15000;for(let i=0;i<18&&Date.now()<deadline;i++){const requested=target==='draw'?0:i<4?balance:i<10?0:[-1,0,1][i%3];$('status').textContent='Wyszukiwanie pozycji… '+(i+1)+'/18';try{const candidate=generate(nextType,tried,()=>{},requested,i>=4);const result=await classify(candidate,deadline);if((result.goal===target||(target==='mixed'&&['win','draw'].includes(result.goal)))&&(result.goal!=='draw'||requested===0)){found={candidate,result};break}}catch{}}
+ try{let found=null;const deadline=Date.now()+15000;for(let i=0;i<18&&Date.now()<deadline;i++){const requested=target==='draw'?0:i<4?balance:i<10?0:[-1,0,1][i%3];$('status').textContent='Wyszukiwanie pozycji… '+(i+1)+'/18';try{const candidate=generate(nextType,tried,()=>{},requested,true);const result=await classify(candidate,deadline);if((result.goal===target||(target==='mixed'&&['win','draw'].includes(result.goal)))&&(result.goal!=='draw'||requested===0)){found={candidate,result};break}}catch{}}
  if(!found)throw new Error('Nie znaleziono odpowiedniej pozycji. Spróbuj ponownie.');
  g=found.candidate;type=nextType;level=nextLevel;goal=found.result.goal;review=false;ended=false;selected=null;start=g.fen();used[start.split(' ').slice(0,4).join(' ')]=1;save('used',used);$('lesson').textContent=names[type]+' · '+(found.result.exact?'Syzygy':'Szacunkowa ocena Stockfish');render();
  }catch(e){$('status').textContent=e.message}finally{screening=false;for(const id of ['new','undo','hint','retry','resign','draw','type','level','goal'])$(id).disabled=false;if(g&&!ended&&!review&&g.turn()==='b')analyze()}
